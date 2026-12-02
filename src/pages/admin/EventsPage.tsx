@@ -55,7 +55,7 @@ const StatusBadge = ({ status }: { status: SystemEvent['status'] }) => {
 
 const getImageUrl = (image?: string) => {
   if (!image) return 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=800';
-  if (image.startsWith('http')) return image;
+  if (image.startsWith('http') || image.startsWith('data:')) return image;
   const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001';
   return `${baseUrl.replace(/\/$/, '')}/${image.replace(/^\//, '')}`;
 };
