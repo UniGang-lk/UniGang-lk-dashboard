@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { 
-  LuSearch, LuCalendar, LuMapPin, 
-  LuTrash2, LuCircleCheck, 
+import {
+  LuSearch, LuCalendar, LuMapPin,
+  LuTrash2, LuCircleCheck,
   LuX, LuClock, LuPhone, LuTag, LuGraduationCap, LuFileText
 } from 'react-icons/lu';
 import { fetchEvents, updateEventStatus, deleteEvent } from '../../api/api';
@@ -23,15 +23,15 @@ const itemVariants = {
 const StatusBadge = ({ status }: { status: SystemEvent['status'] }) => {
   const normStatus = (status || '').toLowerCase();
   const styles: Record<string, string> = {
-    upcoming:  'bg-blue-50 text-blue-700 border-blue-200',
-    ongoing:   'bg-emerald-50 text-emerald-700 border-emerald-200',
+    upcoming: 'bg-blue-50 text-blue-700 border-blue-200',
+    ongoing: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     completed: 'bg-slate-100 text-slate-700 border-slate-200',
     cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
-    pending:   'bg-amber-50 text-amber-700 border-amber-200',
-    approved:  'bg-emerald-50 text-emerald-700 border-emerald-200',
-    rejected:  'bg-rose-50 text-rose-700 border-rose-200',
+    pending: 'bg-amber-50 text-amber-700 border-amber-200',
+    approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    rejected: 'bg-rose-50 text-rose-700 border-rose-200',
   };
-  
+
   const Icons: Record<string, any> = {
     upcoming: LuClock,
     ongoing: LuCircleCheck,
@@ -41,7 +41,7 @@ const StatusBadge = ({ status }: { status: SystemEvent['status'] }) => {
     approved: LuCircleCheck,
     rejected: LuX,
   };
-  
+
   const Icon = Icons[normStatus] || LuClock;
   const style = styles[normStatus] || 'bg-slate-50 text-slate-700 border-slate-200';
 
@@ -96,7 +96,7 @@ const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClose, onS
             onClick={onClose}
             className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 transition-all hover:bg-slate-200 cursor-pointer"
           >
-            <LuX className='h-5 w-5'/>
+            <LuX className='h-5 w-5' />
           </button>
         </div>
 
@@ -108,15 +108,15 @@ const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClose, onS
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2.5">Event Schedule & Location</p>
             <div className="space-y-2">
-               <div className="flex items-center gap-2.5 text-slate-800 text-xs font-semibold">
-                 <LuCalendar className="text-blue-600" /> {formatDateTime(event.date, event.time)}
-               </div>
-               <div className="flex items-center gap-2.5 text-slate-800 text-xs font-semibold">
-                 <LuMapPin className="text-blue-600" /> {event.location}
-               </div>
-               <div className="flex items-center gap-2.5 text-slate-800 text-xs font-semibold">
-                 <LuPhone className="text-blue-600" /> {event.contact || event.phone || 'N/A'}
-               </div>
+              <div className="flex items-center gap-2.5 text-slate-800 text-xs font-semibold">
+                <LuCalendar className="text-blue-600" /> {formatDateTime(event.date, event.time)}
+              </div>
+              <div className="flex items-center gap-2.5 text-slate-800 text-xs font-semibold">
+                <LuMapPin className="text-blue-600" /> {event.location}
+              </div>
+              <div className="flex items-center gap-2.5 text-slate-800 text-xs font-semibold">
+                <LuPhone className="text-blue-600" /> {event.contact || event.phone || 'N/A'}
+              </div>
             </div>
           </div>
 
@@ -159,15 +159,15 @@ const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClose, onS
         </div>
 
         <div className="pt-6 border-t border-slate-100 flex gap-3">
-          <button 
+          <button
             onClick={() => { onStatusChange(event.id, 'approved'); onClose(); }}
             className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer border-none"
           >
             <LuCircleCheck size={16} /> Approve Event
           </button>
-          <button 
-             onClick={() => { onStatusChange(event.id, 'rejected'); onClose(); }}
-             className="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer border border-slate-200"
+          <button
+            onClick={() => { onStatusChange(event.id, 'rejected'); onClose(); }}
+            className="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer border border-slate-200"
           >
             <LuX size={16} /> Reject Event
           </button>
@@ -189,11 +189,13 @@ const EventsPage = () => {
     try {
       if (!silent) setLoading(true);
       const data = await fetchEvents();
-      setEvents(Array.isArray(data) ? data : []);
-      if (selectedEvent) {
-        const updated = (Array.isArray(data) ? data : []).find(e => e.id === selectedEvent.id);
-        if (updated) setSelectedEvent(updated);
-      }
+      const list = Array.isArray(data) ? data : [];
+      setEvents(list);
+      // Use functional updater so stale closures NEVER reopen a closed modal after approve/reject
+      setSelectedEvent(prev => {
+        if (!prev) return null;
+        return list.find(e => e.id === prev.id) || null;
+      });
     } catch (err) {
       console.error(err);
     } finally {
@@ -209,8 +211,8 @@ const EventsPage = () => {
 
   const filteredEvents = events.filter(e => {
     const term = searchTerm.toLowerCase();
-    const matchesSearch = 
-      (e.title || '').toLowerCase().includes(term) || 
+    const matchesSearch =
+      (e.title || '').toLowerCase().includes(term) ||
       (e.location || '').toLowerCase().includes(term) ||
       (e.uni || e.university || '').toLowerCase().includes(term) ||
       (e.category || '').toLowerCase().includes(term);
@@ -242,8 +244,8 @@ const EventsPage = () => {
     confirmAction('Are you sure you want to delete this event?', async () => {
       try {
         await deleteEvent(id);
-        setEvents(events.filter(e => e.id !== id));
-        if (selectedEvent?.id === id) setSelectedEvent(null);
+        setEvents(prev => prev.filter(e => e.id !== id));
+        setSelectedEvent(prev => (prev?.id === id ? null : prev));
         toast.success('Event deleted successfully.');
       } catch (err: any) {
         console.error(err);
@@ -254,8 +256,9 @@ const EventsPage = () => {
 
   const handleStatusUpdate = async (id: number | string, status: any) => {
     try {
+      setSelectedEvent(null);
       await updateEventStatus(id, status);
-      setEvents(events.map(e => e.id === id ? { ...e, status } : e));
+      setEvents(prev => prev.map(e => e.id === id ? { ...e, status } : e));
       toast.success(`Event status updated to ${status}`);
       loadEvents(true);
     } catch (err: any) {
@@ -324,7 +327,7 @@ const EventsPage = () => {
                     )}
                   </div>
                   <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button 
+                    <button
                       onClick={(e) => { e.stopPropagation(); handleDelete(event.id); }}
                       className="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors border border-rose-100 cursor-pointer"
                       title="Delete Event"
@@ -343,7 +346,7 @@ const EventsPage = () => {
                   <LuGraduationCap size={13} className="shrink-0" />
                   {event.uni || event.university || event.location}
                 </p>
-                
+
                 <div className="space-y-1.5 mb-4 text-xs font-medium text-slate-500">
                   <div className="flex items-center gap-2 text-slate-600">
                     <LuCalendar className="text-slate-400 shrink-0" size={14} />
@@ -362,7 +365,7 @@ const EventsPage = () => {
               </div>
             </motion.div>
           ))}
-          
+
           {filteredEvents.length === 0 && (
             <div className="col-span-full py-20 text-center bg-white border border-dashed border-slate-200 rounded-2xl">
               <p className="text-slate-400 font-bold uppercase tracking-wider text-xs">No events found matching filters</p>
@@ -372,9 +375,9 @@ const EventsPage = () => {
       )}
 
       {selectedEvent && (
-        <EventDetailModal 
-          event={selectedEvent} 
-          onClose={() => setSelectedEvent(null)} 
+        <EventDetailModal
+          event={selectedEvent}
+          onClose={() => setSelectedEvent(null)}
           onStatusChange={handleStatusUpdate}
         />
       )}
