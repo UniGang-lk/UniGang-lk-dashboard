@@ -389,7 +389,8 @@ export const fetchBlogs = async (): Promise<Blog[]> => {
   });
   if (!response.ok) throw new Error('Failed to fetch admin blogs');
   const data = await response.json();
-  return data.map((blog: any) => ({
+  const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
+  return list.map((blog: any) => ({
     id: blog.id,
     title: blog.title,
     category: blog.category,
@@ -401,7 +402,7 @@ export const fetchBlogs = async (): Promise<Blog[]> => {
     content: blog.content,
     tags: blog.tags || '',
     image: blog.featuredImage 
-      ? (blog.featuredImage.startsWith('http') ? blog.featuredImage : `${BASE_URL}${blog.featuredImage}`)
+      ? ((blog.featuredImage.startsWith('http') || blog.featuredImage.startsWith('data:')) ? blog.featuredImage : `${BASE_URL}${blog.featuredImage}`)
       : 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&w=800',
     status: (blog.status || 'Pending').toLowerCase() as 'pending' | 'approved' | 'rejected',
     createdAt: blog.createdAt

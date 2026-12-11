@@ -18,6 +18,16 @@ const itemVariants = {
   show: { opacity: 1, y: 0 }
 };
 
+const sanitizeBlogHtml = (html: string): string => {
+  if (!html) return '';
+  return html
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<(object|embed|form|style|link|meta)[\s\S]*?(?:<\/\1>|\/>|>)/gi, '')
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '');
+};
+
 const BlogsPage = () => {
   const [blogs, setBlogs] = useState<Blog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,20 +35,27 @@ const BlogsPage = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [selectedBlog, setSelectedBlog] = useState<Blog | null>(null);
 
-  const loadBlogs = async () => {
-    setLoading(true);
+  const loadBlogs = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await fetchBlogs();
-      setBlogs(data);
+      const list = Array.isArray(data) ? data : [];
+      setBlogs(list);
+      setSelectedBlog(prev => {
+        if (!prev) return null;
+        return list.find(b => b.id === prev.id) || null;
+      });
     } catch (error) {
       console.error('Failed to load blogs:', error);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadBlogs();
+    const interval = setInterval(() => loadBlogs(true), 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const pendingCount = blogs.filter(b => (b.status || '').toLowerCase() === 'pending').length;
@@ -314,7 +331,7 @@ const BlogsPage = () => {
                       </div>
                       <div 
                         className="blog-content overflow-y-auto custom-scrollbar pr-2 flex-1 text-xs text-slate-800 leading-relaxed"
-                        dangerouslySetInnerHTML={{ __html: selectedBlog.content }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(selectedBlog.content) }}
                       />
                     </div>
 
