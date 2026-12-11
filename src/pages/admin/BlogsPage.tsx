@@ -211,7 +211,7 @@ const BlogsPage = () => {
                   <img 
                     src={blog.image} 
                     onError={(e) => {
-                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523050853063-bd8012fec042?auto=format&fit=crop&q=80&w=1000';
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=1000';
                     }}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
                     alt={blog.title} 
@@ -279,7 +279,7 @@ const BlogsPage = () => {
                   <img 
                     src={selectedBlog.image} 
                     onError={(e) => {
-                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523050853063-bd8012fec042?auto=format&fit=crop&q=80&w=1000';
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=1000';
                     }}
                     className="w-full h-full object-cover" 
                     alt="Banner" 
