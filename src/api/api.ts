@@ -494,7 +494,7 @@ export const fetchAdvertisements = async (): Promise<any[]> => {
   return Array.isArray(data) ? data : (data.data ?? []);
 };
 
-export const updateAdvertisementStatus = async (id: string | number, status: string): Promise<void> => {
+export const updateAdvertisementStatus = async (id: string | number, status: string): Promise<any> => {
   const token = await getToken();
   const response = await fetch(`${BASE_URL}/api/advertisements/${id}/status`, {
     method: 'PATCH',
@@ -505,6 +505,8 @@ export const updateAdvertisementStatus = async (id: string | number, status: str
     body: JSON.stringify({ status })
   });
   if (!response.ok) throw new Error('Failed to update advertisement status');
+  const result = await response.json().catch(() => ({}));
+  return result?.data ?? result;
 };
 
 export const updateAdvertisement = async (id: string | number, data: any): Promise<any> => {

@@ -1,11 +1,22 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FaCheckCircle, FaTimesCircle, FaSearch, FaEye, FaAd, FaChartLine, FaHourglassHalf } from 'react-icons/fa';
+import { FaCheckCircle, FaTimesCircle, FaSearch, FaEye, FaAd, FaChartLine, FaHourglassHalf, FaPauseCircle, FaPlayCircle } from 'react-icons/fa';
 import { IoClose } from 'react-icons/io5';
 import { LuTrash2 } from 'react-icons/lu';
 import { fetchAdvertisements, updateAdvertisementStatus, updateAdvertisement, deleteAdvertisement } from '../../api/api';
 import { useToast } from '../../context/ToastContext';
 import { toast as hotToast } from 'react-hot-toast';
+
+const resolveAdImageUrl = (raw?: string | null): string => {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:image')) {
+    return trimmed;
+  }
+  const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  return `${base}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
 
 // Ad Detail Modal Component
 interface AdDetailModalProps {
@@ -43,8 +54,8 @@ const AdDetailModal: React.FC<AdDetailModalProps> = ({ ad, onClose }) => {
           </div>
 
           {ad.image_url && (
-            <div className="mb-6 relative aspect-video rounded-2xl overflow-hidden border border-slate-200 shadow-xs">
-              <img src={ad.image_url.startsWith('http') ? ad.image_url : `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001'}${ad.image_url.startsWith('/') ? '' : '/'}${ad.image_url}`} alt={ad.ad_title} className="w-full h-full object-cover" />
+            <div className="mb-6 relative aspect-video rounded-2xl overflow-hidden border border-slate-200 shadow-xs bg-slate-100">
+              <img src={resolveAdImageUrl(ad.image_url)} alt={ad.ad_title} className="w-full h-full object-cover" />
               <span className={`absolute bottom-3 left-3 px-3 py-1 text-[11px] font-black rounded-xl shadow-md uppercase tracking-wider flex items-center gap-1.5 border ${
                 ad.placement_type?.includes('Hero') ? 'bg-indigo-600 text-white border-indigo-400' :
                 ad.placement_type?.includes('Starter') ? 'bg-slate-900 text-white border-slate-700' :
@@ -213,6 +224,15 @@ const EditAdModal: React.FC<EditAdModalProps> = ({ ad, onClose, onUpdate }) => {
                   <option value="SIDEBAR">Sidebar Widget</option>
                   <option value="NATIVE_FEED">Native Feed</option>
                   <option value="POPUP">Popup</option>
+                  <option value="Campus Starter (SIDEBAR)">Campus Starter (SIDEBAR)</option>
+                  <option value="Campus Hero (BANNER)">Campus Hero (BANNER)</option>
+                  <option value="Ultimate Blast (POPUP)">Ultimate Blast (POPUP)</option>
+                  {![
+                    'BANNER', 'SIDEBAR', 'NATIVE_FEED', 'POPUP',
+                    'Campus Starter (SIDEBAR)', 'Campus Hero (BANNER)', 'Ultimate Blast (POPUP)'
+                  ].includes(formData.placement_type) && formData.placement_type && (
+                    <option value={formData.placement_type}>{formData.placement_type}</option>
+                  )}
                 </select>
               </div>
               <div className="space-y-1">
@@ -271,39 +291,47 @@ const AdvertisementsPage = () => {
     ), { duration: Infinity, position: 'top-center' });
   };
 
-  useEffect(() => {
-    const loadAds = async () => {
-      setLoading(true);
-      try {
-        const data = await fetchAdvertisements();
-        setAds(data);
-      } catch (error) {
-        console.error("Failed to fetch advertisements:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadAds();
-
-    const interval = setInterval(() => {
-      setNow(new Date().getTime());
-    }, 60000);
-    return () => clearInterval(interval);
+  const loadAds = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const data = await fetchAdvertisements();
+      setAds(Array.isArray(data) ? data : []);
+    } catch (error) {
+      if (!silent) console.error("Failed to fetch advertisements:", error);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    loadAds(false);
+
+    const refreshInterval = setInterval(() => {
+      loadAds(true);
+    }, 15000);
+
+    const clockInterval = setInterval(() => {
+      setNow(new Date().getTime());
+    }, 60000);
+    return () => {
+      clearInterval(refreshInterval);
+      clearInterval(clockInterval);
+    };
+  }, [loadAds]);
+
   const filteredAds = ads.filter(ad => {
-    const matchesSearch = ad.ad_title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      ad.company_name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = (ad.ad_title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (ad.company_name || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'All' || ad.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
 
-  const handleApproveAd = async (id: number) => {
+  const handleApproveAd = async (id: string | number) => {
     confirmAction(`Are you sure you want to approve this advertisement? It will immediately go live across the platform.`, async () => {
       try {
-        await updateAdvertisementStatus(id, 'ACTIVE');
-        setAds(prev => prev.map(ad => ad.id === id ? { ...ad, status: 'ACTIVE' } : ad));
-        toast.success(`Advertisement approved successfully!`);
+        const updated = await updateAdvertisementStatus(id, 'ACTIVE');
+        setAds(prev => prev.map(ad => ad.id === id ? { ...ad, ...updated, status: 'ACTIVE' } : ad));
+        toast.success(`Advertisement approved and now LIVE!`);
       } catch (error) {
         console.error("Failed to approve ad:", error);
         toast.error("Failed to approve advertisement.");
@@ -311,11 +339,11 @@ const AdvertisementsPage = () => {
     });
   };
 
-  const handleRejectAd = async (id: number) => {
+  const handleRejectAd = async (id: string | number) => {
     confirmAction(`Are you sure you want to reject this advertisement?`, async () => {
       try {
-        await updateAdvertisementStatus(id, 'REJECTED');
-        setAds(prev => prev.map(ad => ad.id === id ? { ...ad, status: 'REJECTED' } : ad));
+        const updated = await updateAdvertisementStatus(id, 'REJECTED');
+        setAds(prev => prev.map(ad => ad.id === id ? { ...ad, ...updated, status: 'REJECTED' } : ad));
         toast.success(`Advertisement rejected.`);
       } catch (error) {
         console.error("Failed to reject ad:", error);
@@ -324,7 +352,22 @@ const AdvertisementsPage = () => {
     });
   };
 
-  const handleDeleteAd = async (id: number) => {
+  const handleTogglePauseAd = async (ad: any) => {
+    const nextStatus = ad.status === 'PAUSED' ? 'ACTIVE' : 'PAUSED';
+    const actionLabel = nextStatus === 'PAUSED' ? 'pause' : 'resume';
+    confirmAction(`Are you sure you want to ${actionLabel} this advertisement?`, async () => {
+      try {
+        const updated = await updateAdvertisementStatus(ad.id, nextStatus);
+        setAds(prev => prev.map(item => item.id === ad.id ? { ...item, ...updated, status: nextStatus } : item));
+        toast.success(`Advertisement ${nextStatus === 'PAUSED' ? 'paused' : 'resumed'}.`);
+      } catch (error) {
+        console.error(`Failed to ${actionLabel} ad:`, error);
+        toast.error(`Failed to ${actionLabel} advertisement.`);
+      }
+    });
+  };
+
+  const handleDeleteAd = async (id: string | number) => {
     confirmAction(`Are you sure you want to completely delete this advertisement? This action cannot be undone.`, async () => {
       try {
         await deleteAdvertisement(id);
@@ -429,6 +472,7 @@ const AdvertisementsPage = () => {
           <option value="All">All Statuses</option>
           <option value="PENDING">Pending Review</option>
           <option value="ACTIVE">Active</option>
+          <option value="PAUSED">Paused</option>
           <option value="REJECTED">Rejected</option>
           <option value="EXPIRED">Expired</option>
         </select>
@@ -459,9 +503,23 @@ const AdvertisementsPage = () => {
                 filteredAds.map((ad: any) => (
                   <tr key={ad.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3.5 px-5">
-                      <div className="flex flex-col">
-                        <span className="font-bold text-slate-900 text-sm">{ad.ad_title}</span>
-                        <span className="text-slate-400 text-[11px] font-semibold">{ad.company_name}</span>
+                      <div className="flex items-center gap-3">
+                        {ad.image_url ? (
+                          <img
+                            src={resolveAdImageUrl(ad.image_url)}
+                            alt={ad.ad_title}
+                            className="w-12 h-9 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
+                            onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                          />
+                        ) : (
+                          <div className="w-12 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                            <FaAd className="text-xs" />
+                          </div>
+                        )}
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-bold text-slate-900 text-sm truncate max-w-[220px]">{ad.ad_title}</span>
+                          <span className="text-slate-400 text-[11px] font-semibold truncate max-w-[220px]">{ad.company_name}</span>
+                        </div>
                       </div>
                     </td>
                     <td className="py-3.5 px-5">
@@ -489,6 +547,7 @@ const AdvertisementsPage = () => {
                       <span className={`py-0.5 px-2.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
                         ad.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
                         ad.status === 'PENDING' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                        ad.status === 'PAUSED' ? 'bg-orange-50 text-orange-700 border-orange-200' :
                         ad.status === 'REJECTED' ? 'bg-rose-50 text-rose-700 border-rose-200' :
                         'bg-slate-100 text-slate-600 border-slate-200'
                       }`}>
@@ -526,6 +585,20 @@ const AdvertisementsPage = () => {
                         >
                           <LuTrash2 size={14} />
                         </button>
+
+                        {(ad.status === 'ACTIVE' || ad.status === 'PAUSED') && (
+                          <button
+                            onClick={() => handleTogglePauseAd(ad)}
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer border ${
+                              ad.status === 'PAUSED'
+                                ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border-emerald-100'
+                                : 'bg-amber-50 text-amber-600 hover:bg-amber-100 border-amber-100'
+                            }`}
+                            title={ad.status === 'PAUSED' ? 'Resume Campaign' : 'Pause Campaign'}
+                          >
+                            {ad.status === 'PAUSED' ? <FaPlayCircle className="text-xs" /> : <FaPauseCircle className="text-xs" />}
+                          </button>
+                        )}
 
                         {ad.status === 'PENDING' && (
                           <>
